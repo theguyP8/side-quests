@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SideQuest Engine v2</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0b1220;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+h1 { margin-bottom: 5px; }
+
+.card {
+    background: #162235;
+    padding: 18px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 520px;
+    margin-top: 18px;
+}
+
+button {
+    background: #38bdf8;
+    border: none;
+    padding: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+}
+
+button:hover {
+    background: #0ea5e9;
+}
+
+.quest {
+    font-size: 18px;
+    margin-top: 12px;
+    min-height: 40px;
+}
+
+.small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+hr {
+    opacity: 0.1;
+}
+@media (max-width: 600px) {
+    body {
+        padding: 15px;
+    }
+
+    .card {
+        width: 100%;
+        padding: 14px;
+        border-radius: 10px;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    .quest {
+        font-size: 16px;
+    }
+
+    button {
+        padding: 14px;
+        font-size: 16px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>SideQuest Engine</h1>
+<div class="small">Stop choosing. Execute.</div>
+
+<div class="card">
+    <button onclick="generateQuest()">Generate Quest</button>
+    <div class="quest" id="quest">Press the button.</div>
+</div>
+
+<div class="card">
+    <h3>History</h3>
+    <div id="history"></div>
+</div>
+
+<script>
+const COOLDOWN = 4;
+
+const quests = [
+  // SOCIAL CONFIDENCE
+  { text: "Ask a stranger a simple question (time, direction, recommendation)", weight: 5 },
+  { text: "Start a short conversation with someone you don’t know", weight: 4 },
+  { text: "Say 'good morning/hello' first to someone today", weight: 5 },
+  { text: "Give a genuine compliment to a stranger or worker", weight: 3 },
+  { text: "Hold eye contact for 3 seconds longer than usual in any interaction", weight: 5 },
+  { text: "Ask a shop worker for their opinion on something random", weight: 4 },
+
+  // PUBLIC EXPOSURE
+  { text: "Walk through a crowded area with confidence (no rushing)", weight: 5 },
+  { text: "Sit in a public place without your phone for 10–15 minutes", weight: 4 },
+  { text: "Take a different route and explore unknown streets", weight: 4 },
+  { text: "Go somewhere you usually avoid for no reason", weight: 4 },
+  { text: "Stand still for a minute in a public place and just observe", weight: 3 },
+
+  // BODY / SPORT
+  { text: "Do a 15-minute full body workout (pushups, squats, plank)", weight: 4 },
+  { text: "Sprint 10–20 seconds three times today", weight: 3 },
+  { text: "Do 50 squats total spread through the day", weight: 4 },
+  { text: "Stretch properly for 10 minutes like an athlete", weight: 5 },
+  { text: "Go for a fast walk for 20 minutes", weight: 5 },
+  { text: "Do 10 pushups right now, no delay", weight: 5 },
+
+  // EXPRESSION / EMBARRASSMENT TRAINING
+  { text: "Sing out loud for 1 minute somewhere safe", weight: 3 },
+  { text: "Record your voice saying anything and don’t delete it", weight: 2 },
+  { text: "Speak your thoughts out loud for 2 minutes alone", weight: 4 },
+  { text: "Say something dramatic like you're in a movie scene", weight: 3 },
+  { text: "Practice confident speaking in front of a mirror for 2 minutes", weight: 4 },
+
+  // SOCIAL MEDIA / VISIBILITY
+  { text: "Post something online without overthinking it", weight: 2 },
+  { text: "Post a random thought or observation", weight: 2 },
+  { text: "Take a photo of yourself and keep it (don’t delete immediately)", weight: 3 },
+  { text: "Share something small and real instead of something perfect", weight: 2 },
+  { text: "Post something slightly imperfect on purpose", weight: 2 },
+
+  // CONFIDENCE / ACTION BIAS
+  { text: "Do one thing you’ve been avoiding for no real reason", weight: 5 },
+  { text: "Walk into a store and leave without buying anything", weight: 4 },
+  { text: "Ask for something you don’t actually need just to practice asking", weight: 3 },
+  { text: "Do a small awkward action on purpose and stay calm", weight: 3 },
+  { text: "Act like you belong everywhere you go today", weight: 5 },
+
+  // FUN / PLAYFULNESS
+  { text: "Dance alone for 30 seconds without caring how it looks", weight: 3 },
+  { text: "Try a random food or snack you normally ignore", weight: 3 },
+  { text: "Explore a new place for 10–20 minutes with no goal", weight: 4 },
+  { text: "Do something childish and fun on purpose", weight: 4 },
+  { text: "Take a photo of something random and interesting", weight: 4 },
+
+  // DISCIPLINE / CLEAN ACTION
+  { text: "Do 10 minutes of intense focused effort immediately", weight: 5 },
+  { text: "Clean or fix one thing you've been ignoring", weight: 4 },
+  { text: "Remove one distraction (app, habit, or clutter)", weight: 5 },
+  { text: "Do a task instantly without negotiating with yourself", weight: 5 },
+  { text: "Improve your appearance or hygiene for 10–15 minutes", weight: 3 },
+
+  // MENTAL SHIFT
+  { text: "Sit somewhere and think without stimulation for 10 minutes", weight: 3 },
+  { text: "Write 3 things you're avoiding and pick one to do", weight: 4 },
+  { text: "Reflect on one fear and do a small version of it today", weight: 3 },
+  { text: "Spend 10 minutes planning something you keep postponing", weight: 4 }
+];
+
+let history = JSON.parse(localStorage.getItem("quest_history_v2") || "[]");
+
+function getRecent() {
+    return history.slice(0, COOLDOWN).map(h => h.quest);
+}
+
+function weightedRandom() {
+    const recent = new Set(getRecent());
+    let pool = [];
+
+    quests.forEach(q => {
+        if (recent.has(q.text)) return;
+
+        for (let i = 0; i < q.weight; i++) {
+            pool.push(q);
+        }
+    });
+
+    if (pool.length === 0) {
+        return quests[Math.floor(Math.random() * quests.length)];
+    }
+
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function generateQuest() {
+    const quest = weightedRandom();
+
+    document.getElementById("quest").innerText = quest.text;
+
+    history.unshift({
+        quest: quest.text,
+        time: new Date().toLocaleString()
+    });
+
+    if (history.length > 15) history.pop();
+
+    localStorage.setItem("quest_history_v2", JSON.stringify(history));
+    renderHistory();
+}
+
+function renderHistory() {
+    document.getElementById("history").innerHTML =
+        history.map(h =>
+            `<div>• ${h.quest}<br><span class="small">${h.time}</span></div><hr>`
+        ).join("");
+}
+
+renderHistory();
+</script>
+
+</body>
+</html>
